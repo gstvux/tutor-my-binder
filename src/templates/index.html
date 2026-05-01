@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MTG Seller - Ontological Grid</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <style>
+        .context-estoque .card-img { height: 25vh; }
+        .progress-bar-fill { transition: width 0.3s ease-out; }
+        [x-cloak] { display: none !important; }
+        /* Gradiente para efeito de camada na paginação */
+        .pagination-overlay {
+            background: linear-gradient(to top, rgba(244, 244, 249, 1) 0%, rgba(244, 244, 249, 0) 100%);
+            height: 40px;
+        }
+    </style>
+</head>
+<body class="{{ context }} bg-[#F4F4F9] text-gray-900 font-sans p-8 pb-32" x-data="dashboard()" x-init="init()">
+    
+    <!-- Barra de Progresso Real-time -->
+    <template x-if="importing">
+        <div class="fixed top-0 left-0 w-full z-50 bg-white shadow-md p-4 animate-in slide-in-from-top">
+            <div class="max-w-4xl mx-auto">
+                <div class="flex justify-between text-xs mb-2">
+                    <span class="font-bold text-blue-600" x-text="importStatus"></span>
+                    <span x-text="importPercentage + '%'"></span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-2">
+                    <div class="bg-blue-600 h-2 rounded-full progress-bar-fill" :style="'width: ' + importPercentage + '%'"></div>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <header class="mb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+            <h1 class="text-3xl font-extrabold tracking-tight">MTG <span class="text-blue-600">Seller</span></h1>
+            <p class="text-gray-500 text-sm">Gerenciamento de Inventário Ontológico</p>
+        </div>
+
+        <div class="flex items-center gap-4">
+            <div class="bg-white border rounded-lg p-1 flex shadow-sm">
+                <button @click="view = 'card'" :class="view === 'card' ? 'bg-blue-50 text-blue-600' : 'text-gray-400'" class="p-2 rounded-md transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                </button>
+                <button @click="view = 'table'" :class="view === 'table' ? 'bg-blue-50 text-blue-600' : 'text-gray-400'" class="p-2 rounded-md transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                </button>
+            <button class="bg-gray-900 text-white px-6 py-2 rounded-lg font-medium hover:bg-black transition shadow-lg">
+                Nova Venda
+            </button>
+        </div>
+    </header>
+
+        <!-- Campo de Busca Inteligente Sticky -->
+        <div class="sticky top-0 z-30 py-4 bg-gray-50/80 backdrop-blur-md -mx-4 px-4 mb-4">
+            <div class="relative group max-w-5xl mx-auto">
+                <input 
+                    type="text" 
+                    x-model.debounce.300ms="search" 
+                    placeholder="Buscar carta no estoque local..." 
+                    tabindex="1"
+                    autofocus
+                    class="w-full bg-white border-2 border-gray-300 focus:border-blue-600 rounded-xl px-12 py-2 shadow-md outline-none transition-all text-base font-medium placeholder-gray-400"
+                >
+                <div class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 group-focus-within:text-blue-600 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                </div>
+                <div x-show="loading" class="absolute right-4 top-1/2 -translate-y-1/2">
+                    <div class="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Grid de Conteúdo -->
+        <div x-cloak>
+            <!-- View: Cards (7 Colunas, sem crop) -->
+            <div x-show="view === 'card'" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-7 gap-4">
+                <template x-for="item in items" :key="item.id">
+                    <div class="bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-lg transition-all group flex flex-col border border-gray-100">
+                        <div class="relative bg-gray-50 overflow-hidden card-img p-2">
+                            <template x-if="item.image_url">
+                                <img :src="item.image_url" :alt="item.name_en" class="w-full h-full object-contain group-hover:scale-110 transition-transform duration-500">
+                            </template>
+                            <template x-if="!item.image_url">
+                                <div class="w-full h-full flex items-center justify-center text-gray-300">
+                                    Sem Foto
+                                </div>
+                            </template>
+                            <div class="absolute top-2 right-2 bg-black/70 backdrop-blur-md text-white px-1.5 py-0.5 rounded text-[10px] font-bold" x-text="item.quantity + ' un'"></div>
+                        </div>
+                        <div class="p-3 flex-1 flex flex-col gap-1">
+                            <h3 class="font-bold text-gray-900 text-xs leading-tight truncate" :title="item.name_en" x-text="item.name_en"></h3>
+                            <p x-show="item.name_pt && item.name_pt !== item.name_en" class="text-[9px] text-gray-500 italic truncate" x-text="item.name_pt"></p>
+                            <div class="flex justify-between items-center mt-auto">
+                                <span class="text-[10px] text-gray-400 font-mono uppercase" x-text="item.edition"></span>
+                                <span class="text-blue-600 font-bold text-xs" x-text="'R$ ' + parseFloat(item.price).toFixed(2)"></span>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            </div>
+
+            <!-- View: Tabela -->
+            <div x-show="view === 'table'" class="bg-white rounded-2xl shadow-sm overflow-hidden border border-gray-100">
+                <table class="min-w-full divide-y divide-gray-100">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-6 py-4 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest cursor-pointer" @click="toggleSort('name_en')">Carta</th>
+                            <th class="px-6 py-4 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest cursor-pointer" @click="toggleSort('edition')">Edição</th>
+                            <th class="px-6 py-4 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest cursor-pointer" @click="toggleSort('quantity')">Qtd</th>
+                            <th class="px-6 py-4 text-right text-[10px] font-bold text-gray-400 uppercase tracking-widest cursor-pointer" @click="toggleSort('price')">Preço</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-50">
+                        <template x-for="item in items" :key="item.id">
+                            <tr class="hover:bg-blue-50/30 transition group">
+                                <td class="px-6 py-4">
+                                    <div class="font-bold text-gray-900 text-xs" x-text="item.name_en"></div>
+                                    <div x-show="item.name_pt && item.name_pt !== item.name_en" class="text-[10px] text-gray-400 italic" x-text="item.name_pt"></div>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-[10px] text-gray-400 font-mono uppercase" x-text="item.edition"></td>
+                                <td class="px-6 py-4 whitespace-nowrap text-xs font-medium text-gray-600" x-text="item.quantity"></td>
+                                <td class="px-6 py-4 whitespace-nowrap text-right text-blue-600 font-bold text-xs" x-text="'R$ ' + parseFloat(item.price).toFixed(2)"></td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Feedback Vazio -->
+        <div x-show="items.length === 0 && !loading" class="text-center py-20">
+            <div class="text-gray-300 text-6xl mb-4">📭</div>
+            <p class="text-gray-400 italic">Nenhum resultado encontrado para sua busca.</p>
+        </div>
+
+        <!-- Paginação Sticky Minimalista e de Alto Contraste -->
+        <div class="sticky bottom-0 z-30 py-4 bg-gray-50/80 backdrop-blur-md -mx-8 px-8 border-t border-gray-200 mt-8 flex items-center justify-center gap-8">
+            
+            <!-- Navegação Extrema Esquerda -->
+            <button 
+                @click="page = 1; fetchData();"
+                class="p-2 hover:bg-gray-200 rounded-xl text-gray-900 transition disabled:opacity-10"
+                :disabled="page === 1"
+                title="Primeira Página"
+            >
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"></path></svg>
+            </button>
+
+            <!-- Páginas Anteriores (3) -->
+            <div class="flex items-center gap-2">
+                <template x-for="p in [page-3, page-2, page-1]" :key="p">
+                    <button 
+                        x-show="p > 0"
+                        @click="page = p; fetchData();"
+                        x-text="p"
+                        class="w-10 h-10 rounded-xl text-sm font-black text-gray-600 hover:bg-gray-200 hover:text-gray-900 transition"
+                    ></button>
+                </template>
+            </div>
+
+            <!-- Input Central "Go To" -->
+            <div class="flex items-center gap-3 bg-white px-4 py-2.5 rounded-xl border-2 border-gray-400 focus-within:border-blue-600 transition-colors shadow-lg">
+                <input 
+                    type="number" 
+                    x-model="pageInput"
+                    @keyup.enter="goToPage()"
+                    @blur="validatePageInput()"
+                    class="w-12 bg-transparent text-center font-black text-base outline-none text-blue-800"
+                    title="Ir para página"
+                >
+                <button 
+                    @click="goToPage()"
+                    class="w-9 h-9 flex items-center justify-center bg-blue-700 text-white rounded-lg hover:bg-blue-800 transition shadow-md"
+                >
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7"></path></svg>
+                </button>
+            </div>
+
+            <!-- Próximas Páginas (3) -->
+            <div class="flex items-center gap-2">
+                <template x-for="p in [page+1, page+2, page+3]" :key="p">
+                    <button 
+                        x-show="p <= totalPages"
+                        @click="page = p; fetchData();"
+                        x-text="p"
+                        class="w-10 h-10 rounded-xl text-sm font-black text-gray-600 hover:bg-gray-200 hover:text-gray-900 transition"
+                    ></button>
+                </template>
+            </div>
+
+            <!-- Navegação Extrema Direita -->
+            <button 
+                @click="page = totalPages; fetchData();"
+                class="p-2 hover:bg-gray-200 rounded-xl text-gray-900 transition disabled:opacity-10"
+                :disabled="page === totalPages"
+                title="Última Página"
+            >
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"></path></svg>
+            </button>
+        </div>
+    </div>
+    </div>
+
+    <script>
+        document.addEventListener('alpine:init', () => {
+            Alpine.data('dashboard', () => ({
+                view: 'card',
+                items: [],
+                total: 0,
+                page: 1,
+                inputPage: 1,
+                totalPages: 1,
+                search: '',
+                loading: false,
+                sortBy: 'name',
+                sortOrder: 'asc',
+                
+                importing: false,
+                importPercentage: 0,
+                importStatus: '',
+
+                init() {
+                    this.fetchData();
+                    this.setupWebSocket();
+                    
+                    // Watcher inteligente para a busca (inclui reset ao apagar tudo)
+                    this.$watch('search', (value) => {
+                        this.page = 1; // Reseta para a primeira página ao buscar
+                        this.fetchData();
+                    });
+                },
+
+                setupWebSocket() {
+                    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                    const socket = new WebSocket(`${protocol}//${window.location.host}/ws`);
+                    
+                    socket.onmessage = (event) => {
+                        const data = JSON.parse(event.data);
+                        if (data.type === 'progress') {
+                            this.importing = true;
+                            this.importPercentage = data.percentage;
+                            this.importStatus = data.status;
+                            
+                            if (data.percentage === 100) {
+                                setTimeout(() => {
+                                    this.importing = false;
+                                    this.fetchData(); 
+                                }, 2000);
+                            }
+                        } else if (data.type === 'hot-reload') {
+                            this.fetchData();
+                        }
+                    };
+                },
+
+                async fetchData() {
+                    this.loading = true;
+                    try {
+                        const url = `/api/inventory?q=${encodeURIComponent(this.search)}&page=${this.page}&sort_by=${this.sortBy}&order=${this.sortOrder}`;
+                        const response = await fetch(url);
+                        const data = await response.json();
+                        
+                        this.items = data.items || [];
+                        this.total = data.total || 0;
+                        this.totalPages = data.total_pages || 1;
+                        this.pageInput = this.page; // Sincroniza o input com a página atual
+                    } catch (e) {
+                        console.error("Erro ao buscar dados:", e);
+                    }
+                    this.loading = false;
+                },
+
+                validatePageInput() {
+                    let p = parseInt(this.pageInput);
+                    // Se o valor digitado for 0 ou inválido, volta para a página atual
+                    if (isNaN(p) || p <= 0) {
+                        this.pageInput = this.page;
+                    } 
+                    // Se o valor digitado for maior que o total, trava no máximo
+                    else if (p > this.totalPages) {
+                        this.pageInput = this.totalPages;
+                    }
+                },
+
+                goToPage() {
+                    this.validatePageInput();
+                    this.page = parseInt(this.pageInput);
+                    this.fetchData();
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                },
+
+                toggleSort(field) {
+                    if (this.sortBy === field) {
+                        this.sortOrder = this.sortOrder === 'asc' ? 'desc' : 'asc';
+                    } else {
+                        this.sortBy = field;
+                        this.sortOrder = 'asc';
+                    }
+                    this.page = 1; // Reset para primeira página ao ordenar
+                    this.fetchData();
+                }
+            }))
+        });
+    </script>
+</body>
+</html>

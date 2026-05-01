@@ -1,0 +1,9 @@
+playwright
+python-dotenv
+pytest
+fastapi
+uvicorn
+jinja2
+requests
+pandas
+websockets
