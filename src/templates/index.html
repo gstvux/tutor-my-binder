@@ -17,28 +17,30 @@
         }
     </style>
 </head>
-<body class="{{ context }} bg-[#F4F4F9] text-gray-900 font-sans p-8 pb-32" x-data="dashboard()" x-init="init()">
+<body class="{{ context }} bg-gray-50 text-gray-900 font-sans p-8 pb-32" x-data="dashboard()" x-init="init()">
     
     <!-- Barra de Progresso Real-time -->
     <template x-if="importing">
-        <div class="fixed top-0 left-0 w-full z-50 bg-white shadow-md p-4 animate-in slide-in-from-top">
-            <div class="max-w-4xl mx-auto">
-                <div class="flex justify-between text-xs mb-2">
-                    <span class="font-bold text-blue-600" x-text="importStatus"></span>
-                    <span x-text="importPercentage + '%'"></span>
+        <div class="fixed top-0 left-0 w-full z-[100] bg-white/80 backdrop-blur-sm p-4 border-b shadow-xl animate-in slide-in-from-top duration-500">
+            <div class="max-w-2xl mx-auto">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-sm font-black text-blue-700 uppercase tracking-tighter">Sincronizando Base de Dados...</span>
+                    <span class="text-xs font-mono text-blue-500" x-text="importProgress + '%'"></span>
                 </div>
-                <div class="w-full bg-gray-200 rounded-full h-2">
-                    <div class="bg-blue-600 h-2 rounded-full progress-bar-fill" :style="'width: ' + importPercentage + '%'"></div>
+                <div class="w-full bg-gray-200 rounded-full h-3 overflow-hidden border-2 border-blue-100">
+                    <div class="bg-blue-600 h-full transition-all duration-500" :style="'width: ' + importProgress + '%'"></div>
                 </div>
             </div>
         </div>
-    </template>    <header class="mb-4">
+    </template>
+    
+    <header class="mb-4">
         <h1 class="text-3xl font-extrabold tracking-tight">MTG <span class="text-blue-600">Seller</span></h1>
         <p class="text-gray-500 text-sm">Gerenciamento de Inventário Ontológico</p>
     </header>
 
     <!-- Campo de Busca e Seletores Sticky Unificados -->
-    <div class="sticky top-0 z-30 py-3 bg-gray-50/80 backdrop-blur-md -mx-8 px-8 border-b border-gray-200 mb-6">
+    <div class="sticky top-0 z-50 py-3 bg-gray-50/80 backdrop-blur-md -mx-8 px-8 border-b border-gray-200">
         <div class="max-w-[1400px] mx-auto flex items-center justify-between gap-6">
             <!-- Busca (Alinhada à Esquerda) -->
             <div class="flex-1 relative group">
@@ -70,15 +72,16 @@
         </div>
     </div>
 
-        <!-- Grid de Conteúdo -->
+    <!-- Área de Listagem com Fundo Contrastante -->
+    <div class="bg-gray-200 -mx-8 px-8 py-8 min-h-[60vh] shadow-inner">
         <div x-cloak>
             <!-- View: Cards (7 Colunas, sem crop) -->
             <div x-show="view === 'card'" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-7 gap-4">
                 <template x-for="item in items" :key="item.id">
-                    <div class="bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-lg transition-all group flex flex-col border border-gray-100">
-                        <div class="relative bg-gray-50 overflow-hidden card-img p-2">
+                    <div class="bg-white rounded-xl shadow-sm hover:shadow-2xl transition-all group flex flex-col border border-gray-100 hover:z-30 relative">
+                        <div class="relative bg-gray-50 card-img p-2 rounded-t-xl">
                             <template x-if="item.image_url">
-                                <img :src="item.image_url" :alt="item.name_en" class="w-full h-full object-contain group-hover:scale-110 transition-transform duration-500">
+                                <img :src="item.image_url" :alt="item.name_en" class="w-full h-full object-contain group-hover:scale-110 transition-transform duration-500 ease-out">
                             </template>
                             <template x-if="!item.image_url">
                                 <div class="w-full h-full flex items-center justify-center text-gray-300">
@@ -132,73 +135,72 @@
             <div class="text-gray-300 text-6xl mb-4">📭</div>
             <p class="text-gray-400 italic">Nenhum resultado encontrado para sua busca.</p>
         </div>
+    </div>
 
-        <!-- Paginação Sticky Minimalista e de Alto Contraste -->
-        <div class="sticky bottom-0 z-30 py-4 bg-gray-50/80 backdrop-blur-md -mx-8 px-8 border-t border-gray-200 mt-8 flex items-center justify-center gap-8">
-            
-            <!-- Navegação Extrema Esquerda -->
-            <button 
-                @click="page = 1; fetchData();"
-                class="p-2 hover:bg-gray-200 rounded-xl text-gray-900 transition disabled:opacity-10"
-                :disabled="page === 1"
-                title="Primeira Página"
-            >
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"></path></svg>
-            </button>
+    <!-- Paginação Sticky Minimalista e de Alto Contraste -->
+    <div class="sticky bottom-0 z-50 py-4 bg-gray-50/80 backdrop-blur-md -mx-8 px-8 border-t border-gray-200 flex items-center justify-center gap-8">
+        
+        <!-- Navegação Extrema Esquerda -->
+        <button 
+            @click="page = 1; fetchData();"
+            class="p-2 hover:bg-gray-200 rounded-xl text-gray-900 transition disabled:opacity-10"
+            :disabled="page === 1"
+            title="Primeira Página"
+        >
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"></path></svg>
+        </button>
 
-            <!-- Páginas Anteriores (3) -->
-            <div class="flex items-center gap-2">
-                <template x-for="p in [page-3, page-2, page-1]" :key="p">
-                    <button 
-                        x-show="p > 0"
-                        @click="page = p; fetchData();"
-                        x-text="p"
-                        class="w-10 h-10 rounded-xl text-sm font-black text-gray-600 hover:bg-gray-200 hover:text-gray-900 transition"
-                    ></button>
-                </template>
-            </div>
-
-            <!-- Input Central "Go To" -->
-            <div class="flex items-center gap-3 bg-white px-4 py-2.5 rounded-xl border-2 border-gray-400 focus-within:border-blue-600 transition-colors shadow-lg">
-                <input 
-                    type="number" 
-                    x-model="pageInput"
-                    @keyup.enter="goToPage()"
-                    @blur="validatePageInput()"
-                    class="w-12 bg-transparent text-center font-black text-base outline-none text-blue-800"
-                    title="Ir para página"
-                >
+        <!-- Páginas Anteriores (3) -->
+        <div class="flex items-center gap-2">
+            <template x-for="p in [page-3, page-2, page-1]" :key="p">
                 <button 
-                    @click="goToPage()"
-                    class="w-9 h-9 flex items-center justify-center bg-blue-700 text-white rounded-lg hover:bg-blue-800 transition shadow-md"
-                >
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7"></path></svg>
-                </button>
-            </div>
+                    x-show="p > 0"
+                    @click="page = p; fetchData();"
+                    x-text="p"
+                    class="w-10 h-10 rounded-xl text-sm font-black text-gray-600 hover:bg-gray-200 hover:text-gray-900 transition"
+                ></button>
+            </template>
+        </div>
 
-            <!-- Próximas Páginas (3) -->
-            <div class="flex items-center gap-2">
-                <template x-for="p in [page+1, page+2, page+3]" :key="p">
-                    <button 
-                        x-show="p <= totalPages"
-                        @click="page = p; fetchData();"
-                        x-text="p"
-                        class="w-10 h-10 rounded-xl text-sm font-black text-gray-600 hover:bg-gray-200 hover:text-gray-900 transition"
-                    ></button>
-                </template>
-            </div>
-
-            <!-- Navegação Extrema Direita -->
-            <button 
-                @click="page = totalPages; fetchData();"
-                class="p-2 hover:bg-gray-200 rounded-xl text-gray-900 transition disabled:opacity-10"
-                :disabled="page === totalPages"
-                title="Última Página"
+        <!-- Input Central "Go To" -->
+        <div class="flex items-center gap-3 bg-white px-4 py-2.5 rounded-xl border-2 border-gray-400 focus-within:border-blue-600 transition-colors shadow-lg">
+            <input 
+                type="number" 
+                x-model="pageInput"
+                @keyup.enter="goToPage()"
+                @blur="validatePageInput()"
+                class="w-12 bg-transparent text-center font-black text-base outline-none text-blue-800"
+                title="Ir para página"
             >
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"></path></svg>
+            <button 
+                @click="goToPage()"
+                class="w-9 h-9 flex items-center justify-center bg-blue-700 text-white rounded-lg hover:bg-blue-800 transition shadow-md"
+            >
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7"></path></svg>
             </button>
         </div>
-    </div>
+
+        <!-- Próximas Páginas (3) -->
+        <div class="flex items-center gap-2">
+            <template x-for="p in [page+1, page+2, page+3]" :key="p">
+                <button 
+                    x-show="p <= totalPages"
+                    @click="page = p; fetchData();"
+                    x-text="p"
+                    class="w-10 h-10 rounded-xl text-sm font-black text-gray-600 hover:bg-gray-200 hover:text-gray-900 transition"
+                ></button>
+            </template>
+        </div>
+
+        <!-- Navegação Extrema Direita -->
+        <button 
+            @click="page = totalPages; fetchData();"
+            class="p-2 hover:bg-gray-200 rounded-xl text-gray-900 transition disabled:opacity-10"
+            :disabled="page === totalPages"
+            title="Última Página"
+        >
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"></path></svg>
+        </button>
     </div>
 
     <script>
@@ -216,7 +218,7 @@
                 sortOrder: 'asc',
                 
                 importing: false,
-                importPercentage: 0,
+                importProgress: 0,
                 importStatus: '',
 
                 init() {
@@ -238,7 +240,7 @@
                         const data = JSON.parse(event.data);
                         if (data.type === 'progress') {
                             this.importing = true;
-                            this.importPercentage = data.percentage;
+                            this.importProgress = data.percentage;
                             this.importStatus = data.status;
                             
                             if (data.percentage === 100) {

@@ -42,6 +42,10 @@ class Database:
                 print("Migração: Adicionando coluna name_pt_norm...")
                 cursor.execute("ALTER TABLE inventory ADD COLUMN name_pt_norm TEXT")
             
+            if 'last_price_update' not in columns:
+                print("Migração: Adicionando coluna last_price_update...")
+                cursor.execute("ALTER TABLE inventory ADD COLUMN last_price_update DATETIME")
+            
             conn.commit()
 
             # Tabela de Vendas (Pedidos)

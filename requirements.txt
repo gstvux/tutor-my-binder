@@ -7,3 +7,4 @@ jinja2
 requests
 pandas
 websockets
+beautifulsoup4

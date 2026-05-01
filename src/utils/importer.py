@@ -48,8 +48,13 @@ def import_csv(file_path):
                 exists = cursor.fetchone()
                 
                 if exists:
-                    cursor.execute("UPDATE inventory SET quantity = ?, price = ?, name_pt = ?, name_en_norm = ?, name_pt_norm = ? WHERE id = ?", 
-                                 (quantity, price, name_pt, name_en_norm, name_pt_norm, exists[0]))
+                    # Se o preço no CSV for 0, não sobrescrevemos o preço atual do banco
+                    if price > 0:
+                        cursor.execute("UPDATE inventory SET quantity = ?, price = ?, name_pt = ?, name_en_norm = ?, name_pt_norm = ? WHERE id = ?", 
+                                     (quantity, price, name_pt, name_en_norm, name_pt_norm, exists[0]))
+                    else:
+                        cursor.execute("UPDATE inventory SET quantity = ?, name_pt = ?, name_en_norm = ?, name_pt_norm = ? WHERE id = ?", 
+                                     (quantity, name_pt, name_en_norm, name_pt_norm, exists[0]))
                 else:
                     cursor.execute('''
                         INSERT INTO inventory (name_en, name_pt, name_en_norm, name_pt_norm, edition, is_foil, language, condition, quantity, price)
