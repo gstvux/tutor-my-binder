@@ -34,11 +34,11 @@ async def background_pricing_sync():
         try:
             with db._get_connection() as conn:
                 cursor = conn.cursor()
-                # Busca itens que não foram atualizados nas últimas 24h
+                # Busca itens que não foram atualizados nas últimas 12h
                 cursor.execute("""
-                    SELECT id, name_en, is_foil 
+                    SELECT id, name_en, edition, is_foil, ligamagic_id
                     FROM inventory 
-                    WHERE last_price_update IS NULL OR last_price_update < datetime('now', '-1 day')
+                    WHERE last_price_update IS NULL OR last_price_update < datetime('now', '-12 hours')
                     LIMIT 5
                 """)
                 items = cursor.fetchall()
@@ -47,29 +47,40 @@ async def background_pricing_sync():
                 await asyncio.sleep(60)
                 continue
 
-            for item_id, name_en, is_foil in items:
-                print(f"\033[36m\033[3m   💰 [Pricing Sync] Buscando preço LigaMagic: {name_en}...\033[0m")
-                raw_price = await pricing_service.get_lowest_price(name_en, bool(is_foil))
+            for item_id, name_en, edition, is_foil, existing_lm_id in items:
+                print(f"\033[36m\033[3m   💰 [Pricing Sync] {name_en} ({edition})...\033[0m")
+                result = await pricing_service.get_price_data(name_en, edition or "", bool(is_foil))
                 
-                if raw_price is not None:
-                    final_price = pricing_service.calculate_discounted_price(raw_price, PRICE_DISCOUNT)
+                if result.price is not None and result.price > 0:
+                    final_price = pricing_service.calculate_discounted_price(result.price, PRICE_DISCOUNT)
                     
                     with db._get_connection() as conn:
-                        conn.execute("""
-                            UPDATE inventory 
-                            SET price = ?, last_price_update = CURRENT_TIMESTAMP 
-                            WHERE id = ?
-                        """, (final_price, item_id))
+                        if result.ligamagic_id and not existing_lm_id:
+                            conn.execute("""
+                                UPDATE inventory 
+                                SET price = ?, last_price_update = CURRENT_TIMESTAMP, ligamagic_id = ?
+                                WHERE id = ?
+                            """, (final_price, result.ligamagic_id, item_id))
+                        else:
+                            conn.execute("""
+                                UPDATE inventory 
+                                SET price = ?, last_price_update = CURRENT_TIMESTAMP 
+                                WHERE id = ?
+                            """, (final_price, item_id))
                         conn.commit()
                     
                     await notifier.broadcast({
                         "type": "hot-reload", 
+                        "card": name_en,
+                        "price": final_price,
                         "status": f"Preço de {name_en} atualizado para R$ {final_price}"
                     })
                 else:
                     # Marca como atualizado para não tentar de novo imediatamente
                     with db._get_connection() as conn:
                         conn.execute("UPDATE inventory SET last_price_update = CURRENT_TIMESTAMP WHERE id = ?", (item_id,))
+                        if result.ligamagic_id and not existing_lm_id:
+                            conn.execute("UPDATE inventory SET ligamagic_id = ? WHERE id = ?", (result.ligamagic_id, item_id))
                         conn.commit()
                 
                 await asyncio.sleep(2) # Respeito ao servidor da LigaMagic

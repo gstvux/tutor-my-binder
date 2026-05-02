@@ -1,0 +1,63 @@
+name: "🔄 Price Sync (LigaMagic)"
+
+on:
+  schedule:
+    # Roda a cada 12h: 00:00 e 12:00 UTC (21:00 e 09:00 BRT)
+    - cron: '0 */12 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Forçar atualização ignorando cache'
+        required: false
+        default: true
+        type: boolean
+
+env:
+  PYTHON_VERSION: '3.11'
+  PRICE_DISCOUNT: '0.10'
+  DB_PATH: 'database/estoque.db'
+
+jobs:
+  sync-prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: 📥 Checkout
+        uses: actions/checkout@v4
+
+      - name: 🐍 Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+
+      - name: 📦 Install Dependencies
+        run: pip install -r requirements.txt
+
+      - name: 🗄️ Restore Database
+        uses: actions/download-artifact@v4
+        with:
+          name: estoque-db
+          path: database/
+        continue-on-error: true  # Primeira execução não terá artifact
+
+      - name: 🔄 Run Price Sync
+        run: |
+          FORCE_FLAG=""
+          if [ "${{ github.event.inputs.force }}" = "true" ] || [ "${{ github.event_name }}" = "schedule" ]; then
+            FORCE_FLAG="--force"
+          fi
+          python3 sync_prices.py $FORCE_FLAG
+        env:
+          PRICE_DISCOUNT: ${{ env.PRICE_DISCOUNT }}
+          DB_PATH: ${{ env.DB_PATH }}
+          PRICE_CACHE_HOURS: '12'
+
+      - name: 💾 Persist Database
+        uses: actions/upload-artifact@v4
+        with:
+          name: estoque-db
+          path: database/estoque.db
+          retention-days: 90
+          overwrite: true
